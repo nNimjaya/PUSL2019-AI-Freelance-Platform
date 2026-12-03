@@ -9,5 +9,6 @@ def get_connection():
         f"SERVER={SERVER};"
         f"DATABASE={DATABASE};"
         "Trusted_Connection=yes;"
+        "TrustServerCertificate=yes;"
     )
     return mssql_python.connect(conn_str)
