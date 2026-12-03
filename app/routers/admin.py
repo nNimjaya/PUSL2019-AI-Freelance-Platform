@@ -22,8 +22,9 @@ def admin_panel(request: Request):
         return HTMLResponse(f"Database error: {e}", status_code=500)
 
     return templates.TemplateResponse(
+        request,
         "admin.html",
-        {"request": request, "skills": skills, "freelancers": freelancers}
+        {"skills": skills, "freelancers": freelancers}
     )
 
 @router.post("/skills/add")
