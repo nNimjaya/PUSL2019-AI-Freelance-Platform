@@ -1,16 +1,16 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from app.routers import admin
+from app.routers import admin, freelancers
 
 app = FastAPI(title="AI Freelance Marketplace")
 templates = Jinja2Templates(directory="app/templates")
 
 app.include_router(admin.router, prefix="/admin", tags=["Admin"])
+app.include_router(freelancers.router, prefix="/freelancers", tags=["Freelancers"])
 
 # Teammates lage routers hadunama mewa uncomment karanna:
-# from app.routers import freelancers, projects, proposals, analytics, disputes
-# app.include_router(freelancers.router, prefix="/freelancers", tags=["Freelancers"])
+# from app.routers import projects, proposals, analytics, disputes
 # app.include_router(projects.router, prefix="/projects", tags=["Projects"])
 # app.include_router(proposals.router, prefix="/proposals", tags=["Proposals"])
 # app.include_router(analytics.router, prefix="/analytics", tags=["Analytics"])
