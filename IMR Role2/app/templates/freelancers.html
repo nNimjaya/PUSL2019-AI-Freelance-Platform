@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_messages.html" %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Freelancers</h3>
+    <a class="btn btn-primary" href="/freelancers/new">+ Register freelancer</a>
+</div>
+
+<form class="row g-2 mb-3" method="get" action="/freelancers/">
+    <div class="col-md-3">
+        <input class="form-control" name="q" placeholder="Name or e-mail" value="{{ filters.q }}">
+    </div>
+    <div class="col-md-2">
+        <select class="form-select" name="availability">
+            <option value="">Any availability</option>
+            {% for a in availability_options %}
+            <option value="{{ a }}" {{ 'selected' if a == filters.availability }}>{{ a }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select class="form-select" name="verified">
+            <option value="">Verified or not</option>
+            <option value="1" {{ 'selected' if filters.verified == '1' }}>Verified</option>
+            <option value="0" {{ 'selected' if filters.verified == '0' }}>Not verified</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" name="skill_id">
+            <option value="0">Any AI skill</option>
+            {% for s in skills %}
+            <option value="{{ s.SkillID }}" {{ 'selected' if s.SkillID == filters.skill_id }}>{{ s.DomainCategory }} - {{ s.SkillName }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2 d-grid"><button class="btn btn-outline-primary">Search</button></div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th><th>Freelancer</th><th>Rate ($/hr)</th><th>Experience</th>
+                    <th>Skills</th><th>Services</th><th>Availability</th><th>Verified</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in freelancers %}
+                <tr>
+                    <td>{{ f.FreelancerID }}</td>
+                    <td>
+                        <a href="/freelancers/{{ f.FreelancerID }}">{{ f.FullName }}</a>
+                        <div class="small text-muted">{{ f.Email }}</div>
+                    </td>
+                    <td>{{ f.HourlyRate|money }}</td>
+                    <td>{{ f.ExperienceYears }} yr</td>
+                    <td>{{ f.SkillCount }}</td>
+                    <td>{{ f.ServiceCount }}</td>
+                    <td>
+                        <span class="badge bg-{{ {'Available': 'success', 'Busy': 'warning', 'Inactive': 'secondary'}[f.AvailabilityStatus] }}">{{ f.AvailabilityStatus }}</span>
+                    </td>
+                    <td>{% if f.IsVerified %}<span class="badge bg-success">Verified</span>{% else %}<span class="badge bg-light text-dark border">Pending</span>{% endif %}</td>
+                    <td><a class="btn btn-sm btn-outline-secondary" href="/freelancers/{{ f.FreelancerID }}/edit">Edit</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No freelancers match your search.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
