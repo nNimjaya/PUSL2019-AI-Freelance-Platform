@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="small" href="/projects/">&larr; All projects</a>
+<h3 class="mt-2 mb-3">Post a New AI Project</h3>
+
+{% for e in errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form method="post" action="/projects/new" class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Client / Organization</label>
+                <select class="form-select" name="client_id" required>
+                    <option value="">Select client...</option>
+                    {% for c in clients %}
+                    <option value="{{ c.ClientID }}" {{ 'selected' if v.client_id == (c.ClientID|string) }}>
+                        {{ c.FullName }}{% if c.CompanyName %} — {{ c.CompanyName }}{% endif %} ({{ c.Country }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Budget (USD)</label>
+                <input class="form-control" type="number" step="0.01" min="0.01" name="budget" value="{{ v.budget or '' }}" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Deadline</label>
+                <input class="form-control" type="date" name="deadline" min="{{ today }}" value="{{ v.deadline or '' }}" required>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label">Project Title</label>
+                <input class="form-control" name="title" maxlength="150" placeholder="e.g. Real-Time Quality Inspection Computer Vision Pipeline" value="{{ v.title or '' }}" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Project Description &amp; Deliverables</label>
+                <textarea class="form-control" name="description" rows="3" maxlength="1000" required>{{ v.description or '' }}</textarea>
+            </div>
+
+            <div class="col-12">
+                <label class="form-label fw-semibold">Required AI Skills &amp; Minimum Proficiency</label>
+                <div class="border rounded p-3 bg-light" style="max-height: 280px; overflow-y: auto;">
+                    <div class="row g-2">
+                        {% for s in skills %}
+                        {% set sid = s.SkillID|string %}
+                        <div class="col-md-6">
+                            <div class="d-flex align-items-center justify-content-between bg-white border rounded px-2 py-1">
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" name="skill_ids" value="{{ s.SkillID }}" id="sk_{{ s.SkillID }}" {{ 'checked' if sid in selected_skills }}>
+                                    <label class="form-check-label small" for="sk_{{ s.SkillID }}">
+                                        <strong>{{ s.SkillName }}</strong>
+                                        <span class="text-muted d-block" style="font-size: 0.75rem;">{{ s.DomainCategory }}</span>
+                                    </label>
+                                </div>
+                                <select class="form-select form-select-sm w-auto" name="prof_{{ s.SkillID }}">
+                                    {% set cur = selected_skills.get(sid, 'Intermediate') %}
+                                    {% for p in proficiency_options %}
+                                    <option value="{{ p }}" {{ 'selected' if p == cur }}>{{ p }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="small text-muted mt-1">
+                    Project and required skills are saved atomically via SQL Server stored procedure <code>dbo.sp_RegisterProject</code>.
+                </div>
+            </div>
+
+            <div class="col-12">
+                <button class="btn btn-primary">Post Project &amp; Find Matches</button>
+                <a class="btn btn-outline-secondary" href="/projects/">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

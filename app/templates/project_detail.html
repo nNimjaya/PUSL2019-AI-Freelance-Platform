@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "_messages.html" %}
+
+<a class="small" href="/projects/">&larr; All projects</a>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mt-2">
+    <div>
+        <h3 class="mb-1">
+            {{ p.Title }}
+            <span class="badge fs-6 bg-{{ {'Open': 'primary', 'In Progress': 'warning text-dark', 'Completed': 'success', 'Cancelled': 'secondary'}[p.Status] }}">
+                {{ p.Status }}
+            </span>
+        </h3>
+        <div class="text-muted">
+            Client: <strong>{{ p.ClientName }}</strong>{% if p.CompanyName %} ({{ p.CompanyName }}){% endif %}
+            &middot; Budget: <strong>${{ p.Budget|money }}</strong>
+            &middot; Deadline: <strong>{{ p.Deadline }}</strong>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 align-items-center">
+        <form method="post" action="/projects/{{ p.ProjectID }}/status" class="d-flex gap-1">
+            <select class="form-select form-select-sm" name="status">
+                {% for st in status_options %}
+                <option value="{{ st }}" {{ 'selected' if st == p.Status }}>{{ st }}</option>
+                {% endfor %}
+            </select>
+            <button class="btn btn-sm btn-outline-secondary">Update</button>
+        </form>
+        <form method="post" action="/projects/{{ p.ProjectID }}/delete" onsubmit="return confirm('Delete this project permanently?');">
+            <button class="btn btn-sm btn-outline-danger">Delete</button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4 mt-1">
+    <!-- Left: Description & Required Skills -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white fw-semibold">Project Description</div>
+            <div class="card-body">
+                <p class="mb-0">{{ p.Description }}</p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white fw-semibold">Required AI Skills ({{ req_skills|length }})</div>
+            <div class="card-body">
+                <table class="table table-sm align-middle">
+                    <tbody>
+                        {% for s in req_skills %}
+                        <tr>
+                            <td>
+                                {{ s.SkillName }}
+                                <div class="small text-muted">{{ s.DomainCategory }}</div>
+                            </td>
+                            <td><span class="badge bg-secondary">{{ s.MinProficiency }}+</span></td>
+                            <td class="text-end">
+                                <form method="post" action="/projects/{{ p.ProjectID }}/skills/{{ s.SkillID }}/remove">
+                                    <button class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td class="text-muted">No required skills specified yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <h6 class="mt-3">Add or update required skill</h6>
+                <form method="post" action="/projects/{{ p.ProjectID }}/skills" class="row g-2">
+                    <div class="col-12">
+                        <select class="form-select form-select-sm" name="skill_id" required>
+                            {% for s in all_skills %}
+                            <option value="{{ s.SkillID }}">{{ s.DomainCategory }} - {{ s.SkillName }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-8">
+                        <select class="form-select form-select-sm" name="min_proficiency">
+                            {% for pr in proficiency_options %}
+                            <option value="{{ pr }}" {{ 'selected' if pr == 'Intermediate' }}>{{ pr }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-4 d-grid"><button class="btn btn-sm btn-primary">Save</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Skill-Matched Freelancers -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-semibold">Matched Freelancers ({{ matches|length }})</span>
+                <form method="get" action="/projects/{{ p.ProjectID }}" class="d-flex align-items-center gap-3 small">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="only_available" value="1" id="availChk" {{ 'checked' if only_available }}>
+                        <label class="form-check-label" for="availChk">Available only</label>
+                    </div>
+                    <input type="hidden" name="only_available" value="0">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="only_verified" value="1" id="verChk" {{ 'checked' if only_verified }}>
+                        <label class="form-check-label" for="verChk">Verified only</label>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary">Refresh</button>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Freelancer</th>
+                            <th>Match</th>
+                            <th>Matched Skills</th>
+                            <th>Rate</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in matches %}
+                        <tr>
+                            <td>
+                                <a class="fw-semibold text-decoration-none" href="/freelancers/{{ m.FreelancerID }}">
+                                    {{ m.FullName }}
+                                </a>
+                                {% if m.IsVerified %}
+                                <span class="badge bg-success ms-1">Verified</span>
+                                {% endif %}
+                                <div class="small text-muted">
+                                    {{ m.ExperienceYears }} yr exp
+                                    {% if m.ReviewCount > 0 %}&middot; ★ {{ m.AvgRating }} ({{ m.ReviewCount }}){% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if m.MatchPercentage >= 100 else 'info text-dark' }}">
+                                    {{ m.MatchPercentage }}%
+                                </span>
+                                <div class="small text-muted">{{ m.MatchedSkillCount }}/{{ m.TotalRequiredSkills }} skills</div>
+                            </td>
+                            <td class="small">{{ m.MatchedSkills }}</td>
+                            <td>${{ m.HourlyRate|money }}/hr</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if m.AvailabilityStatus == 'Available' else 'warning text-dark' }}">
+                                    {{ m.AvailabilityStatus }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                No freelancers match these filters yet. Try unchecking "Available only" or lowering minimum proficiency.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white small text-muted">
+                Ranked live in SQL Server by stored procedure <code>dbo.sp_MatchFreelancersBySkill</code>.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
