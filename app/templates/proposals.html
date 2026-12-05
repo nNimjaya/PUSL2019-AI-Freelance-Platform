@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title }} | AI Freelance Marketplace</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="/">AI Freelance Hub</a>
+      <div class="navbar-nav">
+        <a class="nav-link" href="/admin">Admin</a>
+        <a class="nav-link" href="/freelancers">Freelancers</a>
+        <a class="nav-link" href="/projects">Projects</a>
+        <a class="nav-link active" href="/proposals">Proposals & Assignments</a>
+        <a class="nav-link" href="/analytics">Analytics</a>
+        <a class="nav-link" href="/disputes">Disputes</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container pb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h2 class="h4 mb-1">Proposals & Project Assignments</h2>
+        <p class="text-muted small mb-0">Submit bids, review proposals, assign freelancers, and inspect summary views.</p>
+      </div>
+    </div>
+
+    {% if message %}
+      <div class="alert alert-success alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endif %}
+    {% if error %}
+      <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ error }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endif %}
+
+    <!-- Submit Proposal Form -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Submit a Proposal</div>
+      <div class="card-body">
+        <form method="post" action="/proposals/create" class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small">Project</label>
+            <select name="project_id" class="form-select form-select-sm" required>
+              {% for proj in projects %}
+                <option value="{{ proj.ProjectID }}">
+                  #{{ proj.ProjectID }} - {{ proj.Title }} ({{ proj.Status }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small">Freelancer</label>
+            <select name="freelancer_id" class="form-select form-select-sm" required>
+              {% for fr in freelancers %}
+                <option value="{{ fr.FreelancerID }}">
+                  {{ fr.FullName }} (${{ fr.HourlyRate }}/hr)
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small">Bid Amount ($)</label>
+            <input type="number" step="0.01" min="1" name="bid_amount" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-md-1">
+            <label class="form-label small">Days</label>
+            <input type="number" min="1" name="estimated_days" class="form-control form-control-sm" required />
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Submit Bid</button>
+          </div>
+          <div class="col-12">
+            <input type="text" name="cover_note" class="form-control form-control-sm" placeholder="Short cover note (optional)..." />
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Proposals Table -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Proposals</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Project</th>
+              <th>Freelancer</th>
+              <th>Bid ($)</th>
+              <th>Days</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pr in proposals %}
+              <tr>
+                <td>#{{ pr.ProposalID }}</td>
+                <td>{{ pr.ProjectTitle }} <span class="badge bg-secondary">{{ pr.ProjectStatus }}</span></td>
+                <td>{{ pr.FreelancerName }}</td>
+                <td>${{ "%.2f"|format(pr.BidAmount) }}</td>
+                <td>{{ pr.EstimatedDays }}d</td>
+                <td>
+                  <span class="badge {% if pr.ProposalStatus == 'Accepted' %}bg-success{% elif pr.ProposalStatus == 'Rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                    {{ pr.ProposalStatus }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  {% if pr.ProjectStatus == 'Open' and pr.ProposalStatus == 'Pending' %}
+                    <form method="post" action="/proposals/{{ pr.ProposalID }}/assign" class="d-inline">
+                      <button type="submit" class="btn btn-success btn-sm">Assign</button>
+                    </form>
+                    <form method="post" action="/proposals/{{ pr.ProposalID }}/status" class="d-inline">
+                      <input type="hidden" name="status" value="Rejected" />
+                      <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                    </form>
+                  {% else %}
+                    <span class="text-muted small">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="text-center text-muted py-3">No proposals found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Assignments Table -->
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-white fw-semibold">Active & Completed Assignments</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Assignment</th>
+              <th>Project</th>
+              <th>Freelancer</th>
+              <th>Agreed Amount</th>
+              <th>Start Date</th>
+              <th>Payment Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in assignments %}
+              <tr>
+                <td>#{{ a.AssignmentID }}</td>
+                <td>{{ a.ProjectTitle }}</td>
+                <td>{{ a.FreelancerName }}</td>
+                <td>${{ "%.2f"|format(a.AgreedAmount) }}</td>
+                <td>{{ a.StartDate }}</td>
+                <td><span class="badge bg-info text-dark">{{ a.PaymentStatus }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Summary Views Side-by-Side -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">vw_FreelancerProjectSummary</div>
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Freelancer</th>
+                  <th>Assigned</th>
+                  <th>Done</th>
+                  <th>Avg Rating</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in freelancer_summary %}
+                  <tr>
+                    <td>{{ row.FreelancerName }}</td>
+                    <td>{{ row.TotalAssignments }}</td>
+                    <td>{{ row.CompletedProjects }}</td>
+                    <td>{{ row.AverageRating if row.AverageRating is not none else "N/A" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+          <div class="card-header bg-white fw-semibold">vw_ClientProjectSummary</div>
+          <div class="table-responsive">
+            <table class="table table-sm mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Client</th>
+                  <th>Projects</th>
+                  <th>Bids</th>
+                  <th>Paid ($)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in client_summary %}
+                  <tr>
+                    <td>{{ row.ClientName }}</td>
+                    <td>{{ row.TotalProjectsPosted }}</td>
+                    <td>{{ row.TotalProposalsReceived }}</td>
+                    <td>${{ "%.2f"|format(row.TotalAmountPaid) }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audit Log Preview -->
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Project Audit Log (trg_AuditProjectChanges)</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Audit ID</th>
+              <th>Project ID</th>
+              <th>Status</th>
+              <th>Budget</th>
+              <th>Changed At</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+              <tr>
+                <td>#{{ log.AuditID }}</td>
+                <td>#{{ log.ProjectID }}</td>
+                <td>{{ log.OldStatus }} &rarr; {{ log.NewStatus }}</td>
+                <td>${{ "%.2f"|format(log.OldBudget) }} &rarr; ${{ "%.2f"|format(log.NewBudget) }}</td>
+                <td>{{ log.ChangedAt }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No audit entries recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
