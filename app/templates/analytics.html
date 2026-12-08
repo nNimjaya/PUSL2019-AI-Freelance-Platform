@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h4 mb-0">Payments, Reviews & Manager Analytics</h2>
+      <small class="text-muted">Live totals powered by SQL UDFs, Views, and Stored Procedures</small>
+    </div>
+    <form method="get" action="/analytics/" class="d-flex align-items-center gap-2">
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control form-control-sm">
+      <span class="small text-muted">to</span>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control form-control-sm">
+      <button type="submit" class="btn btn-primary btn-sm">Filter Report</button>
+    </form>
+  </div>
+
+  {% if success_msg %}
+    <div class="alert alert-info alert-dismissible fade show py-2" role="alert">
+      {{ success_msg }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endif %}
+
+  {% if error_msg %}
+    <div class="alert alert-danger py-2">{{ error_msg }}</div>
+  {% endif %}
+
+  <!-- Chart.js Revenue Breakdown -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Revenue & Platform Fee by AI Domain</div>
+    <div class="card-body">
+      <canvas id="revenueChart" height="85"></canvas>
+    </div>
+  </div>
+
+  <!-- Forms for Recording Payments & Reviews -->
+  <div class="row g-4 mb-4">
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header fw-semibold">Record Project Payment</div>
+        <div class="card-body">
+          <form method="post" action="/analytics/payments/add" class="row g-2">
+            <div class="col-12">
+              <label class="form-label small">Assignment</label>
+              <select name="assignment_id" class="form-select form-select-sm" required>
+                {% for a in assignments %}
+                  <option value="{{ a[0] }}">#{{ a[0] }} – {{ a[1] }} ({{ a[2] }}, Agreed: ${{ "%.2f"|format(a[3]) }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">Amount Paid ($)</label>
+              <input type="number" step="0.01" min="0.01" name="amount_paid" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">Method</label>
+              <select name="payment_method" class="form-select form-select-sm">
+                <option>Bank Transfer</option>
+                <option>Card</option>
+                <option>Escrow Release</option>
+              </select>
+            </div>
+            <div class="col-12 pt-1">
+              <button type="submit" class="btn btn-success btn-sm">Log Payment</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card shadow-sm h-100">
+        <div class="card-header fw-semibold">Submit Client / Project Review</div>
+        <div class="card-body">
+          <form method="post" action="/analytics/reviews/add" class="row g-2">
+            <div class="col-md-8">
+              <label class="form-label small">Completed / Active Assignment</label>
+              <select name="assignment_id" class="form-select form-select-sm" required>
+                {% for a in assignments %}
+                  <option value="{{ a[0] }}">#{{ a[0] }} – {{ a[1] }} ({{ a[2] }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Rating (1–5)</label>
+              <select name="rating_score" class="form-select form-select-sm" required>
+                <option value="5">5 - Excellent</option>
+                <option value="4" selected>4 - Good</option>
+                <option value="3">3 - Fair</option>
+                <option value="2">2 - Poor</option>
+                <option value="1">1 - Very Poor</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small">Feedback</label>
+              <input type="text" name="comments" class="form-control form-control-sm" placeholder="Short note on delivery quality...">
+            </div>
+            <div class="col-12 pt-1">
+              <button type="submit" class="btn btn-primary btn-sm">Save Review</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project Payment Summary Table -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Project Payment Summary (vw_ProjectPaymentSummary)</div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Project</th><th>Client</th><th>Freelancer</th><th>Agreed ($)</th><th>Paid ($)</th><th>Balance ($)</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in payment_rows %}
+          <tr>
+            <td>{{ row[1] }}</td>
+            <td>{{ row[2] or '-' }}</td>
+            <td>{{ row[3] or 'Unassigned' }}</td>
+            <td>{{ "%.2f"|format(row[4] or 0) }}</td>
+            <td>{{ "%.2f"|format(row[5] or 0) }}</td>
+            <td>{{ "%.2f"|format(row[6] or 0) }}</td>
+            <td><span class="badge bg-secondary">{{ row[7] }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-3">No payment records available yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Stored Procedure Revenue Report + Reviews -->
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-header fw-semibold">Revenue Ledger (sp_GenerateRevenueReport)</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Date</th><th>Project</th><th>Freelancer</th><th>Paid ($)</th><th>Fee ($)</th><th>Net ($)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in report_rows %}
+              <tr>
+                <td>{{ r[0] }}</td>
+                <td>{{ r[1] }}</td>
+                <td>{{ r[2] }}</td>
+                <td>{{ "%.2f"|format(r[3] or 0) }}</td>
+                <td>{{ "%.2f"|format(r[4] or 0) }}</td>
+                <td>{{ "%.2f"|format(r[5] or 0) }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="6" class="text-center text-muted py-3">No transactions in selected range.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card shadow-sm">
+        <div class="card-header fw-semibold">Recent Reviews & Avg Ratings</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Freelancer</th><th>Score</th><th>Avg</th><th>Comment</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rev in reviews %}
+              <tr>
+                <td>{{ rev[2] }}</td>
+                <td>{{ rev[3] }}/5</td>
+                <td>{{ "%.2f"|format(rev[4] or 0) }}</td>
+                <td>{{ rev[5] or '-' }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-3">No reviews submitted yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const ctx = document.getElementById('revenueChart');
+  if (ctx) {
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: {{ chart_labels | tojson }},
+        datasets: [
+          {
+            label: 'Total Billed ($)',
+            data: {{ chart_billed | tojson }},
+            borderWidth: 1
+          },
+          {
+            label: 'Platform Fee ($)',
+            data: {{ chart_fees | tojson }},
+            borderWidth: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}
