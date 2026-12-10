@@ -1,4 +1,3 @@
-from datetime import date
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -55,9 +54,9 @@ def analytics_dashboard(
             # Recent reviews with freelancer average rating via UDF
             cur.execute(
                 """
-                SELECT r.ReviewID, p.Title, f.FullName, r.RatingScore,
+                SELECT r.ReviewID, p.Title, f.FullName, r.Rating,
                        dbo.fn_GetFreelancerAvgRating(f.FreelancerID) AS FreelancerAvg,
-                       r.Comments
+                       r.Comment
                 FROM dbo.Reviews r
                 INNER JOIN dbo.Project_Assignments pa ON r.AssignmentID = pa.AssignmentID
                 INNER JOIN dbo.Projects p ON pa.ProjectID = p.ProjectID
@@ -81,9 +80,9 @@ def analytics_dashboard(
     chart_fees = [float(row[2] or 0) for row in skill_revenue_rows]
 
     return templates.TemplateResponse(
+        request,
         "analytics.html",
         {
-            "request": request,
             "payment_rows": payment_rows,
             "assignments": assignments,
             "reviews": reviews,
@@ -105,15 +104,17 @@ def record_payment(
     amount_paid: float = Form(...),
     payment_method: str = Form("Bank Transfer"),
 ):
+    method_map = {"Card": "Credit Card", "Escrow Release": "Escrow"}
+    clean_method = method_map.get(payment_method, payment_method)
     try:
         with get_connection() as conn:
             cur = conn.cursor()
             cur.execute(
                 """
-                INSERT INTO dbo.Payments (AssignmentID, AmountPaid, PaymentMethod, PaymentStatus)
-                VALUES (?, ?, ?, 'Completed')
+                INSERT INTO dbo.Payments (AssignmentID, AmountPaid, PlatformFee, PaymentMethod)
+                VALUES (?, ?, dbo.fn_CalculatePlatformFee(?), ?)
                 """,
-                (assignment_id, amount_paid, payment_method),
+                (assignment_id, amount_paid, amount_paid, clean_method),
             )
             conn.commit()
         return RedirectResponse(url="/analytics/?msg=Payment+recorded+successfully", status_code=303)
@@ -132,10 +133,22 @@ def add_review(
             cur = conn.cursor()
             cur.execute(
                 """
-                INSERT INTO dbo.Reviews (AssignmentID, RatingScore, Comments)
-                VALUES (?, ?, ?)
+                SELECT p.ClientID, pa.FreelancerID
+                FROM dbo.Project_Assignments pa
+                INNER JOIN dbo.Projects p ON pa.ProjectID = p.ProjectID
+                WHERE pa.AssignmentID = ?
                 """,
-                (assignment_id, rating_score, comments.strip()),
+                (assignment_id,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return RedirectResponse(url="/analytics/?msg=Assignment+not+found", status_code=303)
+            cur.execute(
+                """
+                INSERT INTO dbo.Reviews (AssignmentID, ClientID, FreelancerID, Rating, Comment)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (assignment_id, row[0], row[1], rating_score, comments.strip() or None),
             )
             conn.commit()
         return RedirectResponse(url="/analytics/?msg=Review+submitted+successfully", status_code=303)
